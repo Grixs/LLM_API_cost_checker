@@ -1,0 +1,3472 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Cost Optimizer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #5C6BC0;
+            --primary-light: #8E99F3;
+            --primary-dark: #3F51B5;
+            --secondary: #66BB6A;
+            --secondary-light: #81C784;
+            --secondary-dark: #4CAF50;
+            --background: #FAFAFA;
+            --surface: #FFFFFF;
+            --surface-dark: #F5F5F5;
+            --text-primary: #37474F;
+            --text-secondary: #78909C;
+            --border: #CFD8DC;
+            --success: #66BB6A;
+            --warning: #FFB74D;
+            --error: #EF5350;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.05);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.05);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 24px;
+            --radius-full: 9999px;
+            --radius-unified: 20px; /* Unified radius for consistency */
+            --transition-smooth: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-primary);
+            background: #F3F4F6; /* Slightly darker background for better contrast */
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Header */
+        .app-header {
+            background-color: var(--surface);
+            border-radius: var(--radius-unified);
+            padding: 32px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border);
+        }
+        
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        
+        .logo-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            border-radius: var(--radius-lg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+        }
+        
+        .logo-text h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .logo-text p {
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+        
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        /* Currency Toggle */
+        .currency-toggle {
+            display: flex;
+            background-color: var(--surface-dark);
+            border-radius: var(--radius-full);
+            padding: 4px;
+            width: fit-content;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
+        }
+        
+        .currency-btn {
+            padding: 8px 16px;
+            border: none;
+            background: none;
+            border-radius: var(--radius-full);
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            color: var(--text-secondary);
+        }
+        
+        .currency-btn:hover {
+            color: var(--text-primary);
+        }
+        
+        .currency-btn.active {
+            background-color: var(--surface);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            color: var(--primary);
+            transform: scale(1.05);
+        }
+        
+        /* Settings Button */
+        .settings-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: var(--transition-smooth);
+            box-shadow: var(--shadow-sm);
+        }
+        
+        .settings-btn:hover {
+            background-color: var(--surface);
+            color: var(--primary);
+            border-color: var(--primary);
+            transform: rotate(30deg);
+            box-shadow: var(--shadow-md);
+        }
+        
+        /* Main Content */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 20px;
+            flex: 1;
+        }
+        
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Responsive improvements */
+        
+        /* 4K / Ultra Wide */
+        @media (min-width: 1921px) {
+            .app-container {
+                max-width: 1800px;
+                padding: 40px;
+            }
+            
+            .main-content {
+                grid-template-columns: 1fr 2fr;
+                gap: 40px;
+            }
+            
+            .optimal-price {
+                font-size: 56px;
+            }
+            
+            .card {
+                padding: 32px;
+            }
+            
+            body {
+                font-size: 16px;
+            }
+        }
+
+        /* MacBook / Large Desktop */
+        @media (min-width: 1400px) and (max-width: 1920px) {
+            .app-container {
+                padding: 30px;
+                max-width: 1600px;
+            }
+            
+            .main-content {
+                grid-template-columns: 1fr 1.8fr;
+                gap: 25px;
+            }
+            
+            .card {
+                padding: 25px;
+            }
+            
+            .optimal-price {
+                font-size: 44px;
+            }
+        }
+        
+        /* Standard Desktop */
+        @media (min-width: 1200px) and (max-width: 1399px) {
+            .app-container {
+                max-width: 1200px;
+                padding: 25px;
+            }
+            
+            .main-content {
+                grid-template-columns: 1fr 1.6fr;
+                gap: 22px;
+            }
+        }
+        
+        /* Input Section */
+        .input-section {
+            background-color: var(--surface);
+            border-radius: var(--radius-unified);
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .input-content {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+        
+        /* Output Section */
+        .output-section {
+            background-color: var(--surface);
+            border-radius: var(--radius-unified);
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .output-content {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+        
+        /* Optimal Solution Banner */
+        .optimal-solution {
+            background: linear-gradient(135deg, rgba(102, 187, 106, 0.1), rgba(129, 199, 132, 0.1));
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            margin-bottom: 28px;
+            color: var(--text-primary);
+            border: 1px solid rgba(102, 187, 106, 0.2);
+        }
+        
+        .optimal-price {
+            font-size: 40px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--secondary);
+        }
+        
+        .optimal-model {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+        
+        .optimal-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--text-primary);
+        }
+        
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Cards */
+        .card {
+            background-color: var(--surface);
+            border-radius: var(--radius-unified);
+            padding: 24px;
+            margin-bottom: 20px;
+            border: 1px solid transparent;
+            transition: var(--transition-smooth);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        
+        .card:hover {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            transform: translateY(-2px);
+        }
+        
+        .card-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+        
+        .card-title h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        /* Input Groups */
+        .input-group {
+            margin-bottom: 18px;
+        }
+        
+        .input-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        
+        .input-label i {
+            color: var(--primary);
+            font-size: 14px;
+        }
+        
+        textarea, input, select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            transition: var(--transition-smooth);
+            resize: vertical;
+            background-color: #FAFAFA;
+            color: var(--text-primary);
+        }
+        
+        textarea:focus, input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: var(--surface);
+            box-shadow: 0 0 0 4px rgba(92, 107, 192, 0.1);
+        }
+        
+        /* Post Visualization */
+        .post-visualizer {
+            background-color: var(--surface-dark);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-top: 12px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+        
+        .post-preview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        
+        .post-chip {
+            background-color: rgba(92, 107, 192, 0.1);
+            color: var(--primary);
+            padding: 5px 10px;
+            border-radius: var(--radius-full);
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(92, 107, 192, 0.2);
+        }
+        
+        .post-chip:hover {
+            background-color: rgba(92, 107, 192, 0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 3px 8px rgba(92, 107, 192, 0.2);
+            border-color: var(--primary-light);
+        }
+        
+        .post-chip i {
+            font-size: 10px;
+        }
+        
+        .post-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+        }
+        
+        .post-stat {
+            text-align: center;
+        }
+        
+        .post-stat-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
+        .post-stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+        
+        /* Slider */
+        .slider-container {
+            padding: 14px 0;
+        }
+        
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .slider-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: var(--radius-full);
+            transition: all 0.2s;
+        }
+        
+        .slider-label.active {
+            background-color: rgba(92, 107, 192, 0.1);
+            color: var(--primary);
+            font-weight: 500;
+        }
+        
+        .slider {
+            width: 100%;
+            height: 5px;
+            border-radius: var(--radius-full);
+            background: var(--border);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+            border: 2px solid white;
+        }
+        
+        /* Buttons - Base */
+        .btn {
+            padding: 12px 24px;
+            border-radius: var(--radius-full); /* Fully rounded buttons */
+            border: none;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            white-space: nowrap;
+            letter-spacing: 0.3px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            border-radius: var(--radius-full); /* Ensure rounded corners */
+            padding: 12px 24px;
+            border: none;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+        
+        .btn-secondary {
+            background-color: transparent;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            border-radius: var(--radius-full); /* Ensure rounded corners */
+            padding: 12px 24px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn-secondary:hover {
+            background-color: rgba(92, 107, 192, 0.05);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.05);
+        }
+        
+        /* ENHANCED Calculate button */
+        .btn-success {
+            background: linear-gradient(135deg, var(--secondary), var(--secondary-light));
+            color: white;
+            box-shadow: 0 4px 12px rgba(102, 187, 106, 0.25), 0 0 0 0 rgba(102, 187, 106, 0.4);
+            font-weight: 600;
+            border: none;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+            border-radius: var(--radius-full); /* Ensure rounded corners */
+            cursor: pointer;
+        }
+        
+        .btn-success:hover {
+            background: linear-gradient(135deg, var(--secondary-dark), var(--secondary));
+            box-shadow: 0 6px 20px rgba(102, 187, 106, 0.35), 0 0 0 4px rgba(102, 187, 106, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        .btn-success:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(102, 187, 106, 0.3);
+        }
+        
+        .btn-success::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: 0.5s;
+            z-index: -1;
+        }
+        
+        .btn-success:hover::before {
+            left: 100%;
+        }
+        
+        .btn-success::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            border-radius: 100%;
+            transform: scale(1, 1) translate(-50%);
+            transform-origin: 50% 50%;
+        }
+        
+        .btn-success:focus:not(:active)::after {
+            animation: ripple 1s ease-out;
+        }
+        
+        @keyframes ripple {
+            0% {
+                transform: scale(0, 0);
+                opacity: 0.5;
+            }
+            100% {
+                transform: scale(40, 40);
+                opacity: 0;
+            }
+        }
+        
+        .btn-success i {
+            font-size: 15px;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        
+        .btn-success:hover i {
+            transform: rotate(15deg) scale(1.2);
+        }
+        
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .action-buttons .btn {
+            flex: 1;
+            min-width: 140px;
+        }
+
+        /* Filter Buttons */
+        .filter-btn {
+            padding: 8px 16px;
+            border-radius: var(--radius-full);
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            white-space: nowrap;
+        }
+
+        .filter-btn:hover {
+            background: var(--surface-dark);
+            color: var(--text-primary);
+        }
+
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            box-shadow: 0 2px 8px rgba(92, 107, 192, 0.3);
+        }
+        
+        /* Models Table */
+        .models-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin-top: 18px;
+        }
+        
+        .models-table th {
+            padding: 14px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            background-color: var(--surface-dark);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+
+        .models-table th:hover {
+            background-color: rgba(92, 107, 192, 0.1);
+        }
+
+        .models-table th i {
+            margin-left: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            opacity: 0.5;
+        }
+
+        .models-table th.active-sort-asc i,
+        .models-table th.active-sort-desc i {
+            opacity: 1;
+            color: var(--primary);
+        }
+        
+        .models-table th:first-child {
+            border-radius: var(--radius-md) 0 0 0;
+        }
+        
+        .models-table th:last-child {
+            border-radius: 0 var(--radius-md) 0 0;
+        }
+        
+        .models-table td {
+            padding: 14px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .models-table tr:hover td {
+            background-color: rgba(92, 107, 192, 0.02);
+        }
+        
+        .model-name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .model-color {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        
+        .model-provider {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        .price-cell {
+            font-weight: 600;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        
+        .optimal-badge {
+            background-color: rgba(102, 187, 106, 0.1);
+            color: var(--secondary);
+            padding: 4px 8px;
+            border-radius: var(--radius-full);
+            font-size: 10px;
+            font-weight: 600;
+            margin-left: 8px;
+            white-space: nowrap;
+            border: 1px solid rgba(102, 187, 106, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .favorite-badge {
+            background-color: rgba(255, 183, 77, 0.15);
+            color: var(--warning);
+            padding: 4px 8px;
+            border-radius: var(--radius-full);
+            font-size: 10px;
+            font-weight: 600;
+            margin-left: 6px;
+            white-space: nowrap;
+            border: 1px solid rgba(255, 183, 77, 0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(8px); /* Enhanced blur */
+            -webkit-backdrop-filter: blur(8px);
+        }
+        
+        .modal {
+            background-color: var(--surface);
+            border-radius: var(--radius-unified);
+            padding: 32px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+            animation: modalSlideIn 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 22px;
+        }
+        
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .close-btn {
+            background: var(--surface-dark);
+            border: none;
+            font-size: 18px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition-smooth);
+        }
+        
+        .close-btn:hover {
+            background-color: var(--error);
+            color: white;
+            transform: rotate(90deg);
+        }
+        
+        /* Post Preview Modal */
+        .post-preview-content {
+            max-height: 60vh;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+        
+        .post-item {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 10px;
+            transition: all 0.2s;
+        }
+        
+        .post-item:hover {
+            border-color: var(--primary-light);
+        }
+        
+        .post-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .post-index {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 13px;
+        }
+        
+        .post-meta {
+            display: flex;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        .post-content {
+            color: var(--text-primary);
+            line-height: 1.5;
+            font-size: 14px;
+        }
+        
+        .post-content.blurred {
+            filter: blur(4px);
+            user-select: none;
+        }
+        
+        .show-more-btn {
+            margin-top: 16px;
+            width: 100%;
+        }
+        
+        /* File Upload */
+        .file-input-wrapper {
+            position: relative;
+            margin-bottom: 18px;
+        }
+        
+        .file-input {
+            position: absolute;
+            width: 0;
+            height: 0;
+            opacity: 0;
+        }
+        
+        .file-upload-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 36px 20px;
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: center;
+            background-color: var(--surface-dark);
+        }
+        
+        .file-upload-label:hover {
+            border-color: var(--primary);
+            background-color: rgba(92, 107, 192, 0.03);
+            transform: translateY(-1px);
+        }
+        
+        .file-upload-label.dragover {
+            border-color: var(--primary);
+            background-color: rgba(92, 107, 192, 0.1);
+            transform: scale(1.02);
+        }
+        
+        .file-upload-label i {
+            font-size: 40px;
+            color: var(--primary);
+            margin-bottom: 14px;
+            opacity: 0.7;
+        }
+        
+        .file-upload-label .file-text {
+            font-weight: 500;
+            color: var(--primary);
+            margin-bottom: 6px;
+        }
+        
+        .file-upload-label .file-hint {
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+        
+        .file-info {
+            margin-top: 12px;
+            padding: 12px;
+            background-color: var(--surface-dark);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .file-info i {
+            color: var(--primary);
+        }
+        
+        .file-details {
+            flex: 1;
+        }
+        
+        .file-name {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        
+        .file-size {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        .file-remove {
+            background: rgba(239, 83, 80, 0.1);
+            border: none;
+            color: var(--error);
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: var(--radius-full);
+            font-size: 12px;
+            font-weight: 500;
+            transition: var(--transition-smooth);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .file-remove:hover {
+            background-color: var(--error);
+            color: white;
+            transform: translateY(-1px);
+        }
+        
+        /* Footer Note */
+        .footer-note {
+            padding: 18px;
+            background-color: var(--surface-dark);
+            border-radius: var(--radius-lg);
+            margin-top: 20px;
+        }
+        
+        .footer-note p {
+            color: var(--text-secondary);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        
+        /* STANDARDIZED SCROLLING */
+        .input-content,
+        .output-content,
+        .post-visualizer,
+        .model-settings-container {
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary-light) transparent;
+        }
+        
+        /* Webkit scrollbar - standardized */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(92, 107, 192, 0.05);
+            border-radius: var(--radius-full);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary-light);
+            border-radius: var(--radius-full);
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+        
+        /* Fix for modals */
+        .modal {
+            scrollbar-width: none; /* Firefox */
+        }
+        
+        .modal::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+        }
+        
+        .modal * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary-light) transparent;
+        }
+        
+        /* Import History */
+        .import-history {
+            margin-top: 12px;
+            padding: 12px;
+            background-color: rgba(92, 107, 192, 0.05);
+            border-radius: var(--radius-md);
+            border-left: 3px solid var(--primary);
+        }
+        
+        .import-history h4 {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .import-history ul {
+            list-style: none;
+            font-size: 12px;
+        }
+        
+        .import-history li {
+            padding: 4px 0;
+            color: var(--text-secondary);
+            border-bottom: 1px solid rgba(92, 107, 192, 0.1);
+        }
+        
+        .import-history li:last-child {
+            border-bottom: none;
+        }
+        
+        /* Delimiter Settings */
+        .delimiter-settings {
+            margin-top: 12px;
+            padding: 12px;
+            background-color: var(--surface-dark);
+            border-radius: var(--radius-md);
+        }
+        
+        .delimiter-settings h4 {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .delimiter-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .delimiter-option {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-full);
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+        }
+        
+        .delimiter-option:hover {
+            border-color: var(--primary-light);
+        }
+        
+        .delimiter-option.active {
+            background-color: rgba(92, 107, 192, 0.1);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        
+        .delimiter-option input {
+            width: auto;
+            margin: 0;
+        }
+        
+        /* Tablet / Small Desktop */
+        @media (max-width: 1199px) {
+            .app-container {
+                padding: 20px;
+            }
+            
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .input-section, .output-section {
+                min-height: auto;
+                max-height: none;
+            }
+            
+            .optimal-stats {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        /* Mobile */
+        @media (max-width: 768px) {
+            .app-header {
+                padding: 24px;
+            }
+            
+            .header-top {
+                flex-direction: column;
+                gap: 20px;
+                align-items: flex-start;
+            }
+            
+            .header-controls {
+                width: 100%;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            
+            .input-section, .output-section {
+                padding: 24px;
+            }
+            
+            .optimal-price {
+                font-size: 36px;
+            }
+            
+            .optimal-stats {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 12px;
+            }
+            
+            .stat-value {
+                font-size: 16px;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+            
+            .card-title {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .card-title h3 {
+                font-size: 15px;
+            }
+            
+            .btn {
+                padding: 10px 16px;
+                font-size: 13px;
+            }
+            
+            .action-buttons .btn {
+                min-width: 100px;
+            }
+            
+            .models-table {
+                display: block;
+                overflow-x: auto;
+                white-space: nowrap;
+            }
+            
+            .models-table th,
+            .models-table td {
+                padding: 12px 10px;
+                font-size: 13px;
+            }
+            
+            .price-cell {
+                font-size: 13px;
+            }
+            
+            .modal {
+                padding: 20px;
+                width: 95%;
+            }
+        }
+        
+        /* Small Mobile */
+        @media (max-width: 480px) {
+            .app-container {
+                padding: 12px;
+            }
+            
+            .app-header {
+                padding: 20px;
+            }
+            
+            .input-section, .output-section {
+                padding: 16px;
+            }
+            
+            .card {
+                padding: 16px;
+            }
+            
+            .optimal-stats {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            
+            .post-stats {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+            
+            .slider-labels {
+                flex-direction: column;
+                gap: 10px;
+                align-items: flex-start;
+            }
+            
+            .slider-label {
+                width: 100%;
+                text-align: left;
+                padding: 8px 12px;
+                background-color: var(--surface-dark);
+            }
+            
+            .slider-label.active {
+                background-color: rgba(92, 107, 192, 0.1);
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .action-buttons .btn {
+                width: 100%;
+            }
+            
+            .currency-toggle {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .currency-btn {
+                flex: 1;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-top">
+                <div class="logo">
+                    <div class="logo-icon">
+                        <i class="fas fa-calculator"></i>
+                    </div>
+                    <div class="logo-text">
+                        <h1>LLM Cost Optimizer</h1>
+                        <p>Přesný výpočet tokenů a nákladů pro vaše LLM projekty</p>
+                    </div>
+                </div>
+                
+                <div class="header-controls">
+                    <div class="currency-toggle">
+                        <button class="currency-btn active" data-currency="czk">CZK</button>
+                        <button class="currency-btn" data-currency="eur">EUR</button>
+                        <button class="currency-btn" data-currency="usd">USD</button>
+                    </div>
+                    <button class="settings-btn" id="modelSettingsBtn" title="Nastavení modelů">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Optimal Solution Banner -->
+            <div class="optimal-solution">
+                <div class="optimal-price">0,94 Kč</div>
+                <div class="optimal-model">přes DeepSeek V3</div>
+                
+                <div class="optimal-stats">
+                    <div class="stat-item">
+                        <div class="stat-value">146 046</div>
+                        <div class="stat-label">Celkem Tokenů</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">0,0269 Kč</div>
+                        <div class="stat-label">průměr na post</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">35</div>
+                        <div class="stat-label">Počet postů</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Input Section -->
+            <section class="input-section">
+                <div class="input-content">
+                    <!-- System Prompt -->
+                    <div class="card">
+                        <div class="card-title">
+                            <h3><i class="fas fa-cog"></i> System Prompt</h3>
+                        </div>
+                        <div class="input-group">
+                            <label class="input-label">Základní instrukce pro každý post</label>
+                            <textarea id="systemPrompt" rows="3">Jste užitečný asistent, který odpovídá na dotazy uživatelů v češtině. Odpověz výstižně a profesionálně.</textarea>
+                            <div class="input-hint" style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">
+                                Tento text bude přidán před každý post.
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Data Input -->
+                    <div class="card">
+                        <div class="card-title">
+                            <h3><i class="fas fa-database"></i> Zdrojová data / Posty</h3>
+                            <button class="btn-secondary" id="viewPostsBtn" style="display: none;">
+                                <i class="fas fa-eye"></i> Zobrazit
+                            </button>
+                        </div>
+                        
+                        <!-- CSV Upload -->
+                        <div class="file-input-wrapper">
+                            <input type="file" id="csvFileInput" class="file-input" accept=".csv,.txt">
+                            <label for="csvFileInput" class="file-upload-label">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span class="file-text">Nahrát CSV soubor</span>
+                                <span class="file-hint">Klikněte nebo přetáhněte CSV/TXT soubor</span>
+                            </label>
+                        </div>
+                        
+                        <div id="fileInfo" style="display: none;">
+                            <!-- File info will be displayed here -->
+                        </div>
+                        
+                        <div class="input-group">
+                            <label class="input-label">Nebo vložte texty ručně</label>
+                            <textarea id="textInput" rows="6" placeholder="Vložte texty oddělené čárkami, středníky nebo na nové řádky..."></textarea>
+                        </div>
+                        
+                        <!-- Delimiter Settings -->
+                        <div class="delimiter-settings">
+                            <h4><i class="fas fa-cut"></i> Nastavení oddělovačů</h4>
+                            <div class="delimiter-options">
+                                <label class="delimiter-option active" data-delimiter="auto">
+                                    <input type="radio" name="delimiter" value="auto" checked>
+                                    <span>Automaticky</span>
+                                </label>
+                                <label class="delimiter-option" data-delimiter="\n">
+                                    <input type="radio" name="delimiter" value="\n">
+                                    <span>Nový řádek</span>
+                                </label>
+                                <label class="delimiter-option" data-delimiter=",">
+                                    <input type="radio" name="delimiter" value=",">
+                                    <span>Čárka (,)</span>
+                                </label>
+                                <label class="delimiter-option" data-delimiter=";">
+                                    <input type="radio" name="delimiter" value=";">
+                                    <span>Středník (;)</span>
+                                </label>
+                                <label class="delimiter-option" data-delimiter="\t">
+                                    <input type="radio" name="delimiter" value="\t">
+                                    <span>Tabulátor</span>
+                                </label>
+                            </div>
+                            <div class="input-hint" style="font-size: 11px; color: var(--text-secondary); margin-top: 8px;">
+                                Každý segment = jeden post. Automaticky detekuje nejlepší oddělovač.
+                            </div>
+                        </div>
+                        
+                        <!-- Import History -->
+                        <div id="importHistoryContainer" style="display: none;">
+                            <!-- Import history will be displayed here -->
+                        </div>
+                        
+                        <!-- Post Visualization -->
+                        <div class="post-visualizer" id="postVisualizer" style="display: none;">
+                            <div class="post-preview" id="postPreview">
+                                <!-- Post chips will be added here -->
+                            </div>
+                            <div class="post-stats">
+                                <div class="post-stat">
+                                    <div class="post-stat-value" id="postCount">0</div>
+                                    <div class="post-stat-label">Počet postů</div>
+                                </div>
+                                <div class="post-stat">
+                                    <div class="post-stat-value" id="avgChars">0</div>
+                                    <div class="post-stat-label">Prům. znaků</div>
+                                </div>
+                                <div class="post-stat">
+                                    <div class="post-stat-value" id="avgTokens">0</div>
+                                    <div class="post-stat-label">Prům. tokenů</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Output Configuration -->
+                    <div class="card">
+                        <div class="card-title">
+                            <h3><i class="fas fa-sliders-h"></i> Nastavení výstupu</h3>
+                        </div>
+                        
+                        <div class="slider-container">
+                            <div class="slider-labels" style="margin-bottom: 15px;">
+                                <span class="slider-label active" data-value="0.25" title="~25% délky vstupu">
+                                    <i class="far fa-file-alt"></i> A5 (Krátký)
+                                </span>
+                                <span class="slider-label" data-value="0.5" title="~50% délky vstupu">
+                                    <i class="far fa-file"></i> A4 (Střední)
+                                </span>
+                                <span class="slider-label" data-value="1.0" title="~100% délky vstupu">
+                                    <i class="far fa-copy"></i> 3x A4 (Dlouhý)
+                                </span>
+                                <span class="slider-label" data-value="1.5" title="~150% délky vstupu">
+                                    <i class="fas fa-book"></i> Ultra
+                                </span>
+                            </div>
+                            <div style="position: relative; padding: 0 10px;">
+                                <input type="range" min="0.1" max="1.5" step="0.05" value="0.5" class="slider" id="outputSlider">
+                                <div style="display: flex; justify-content: space-between; margin-top: 5px; font-size: 10px; color: var(--text-secondary);">
+                                    <span>10%</span>
+                                    <span>150%</span>
+                                </div>
+                            </div>
+                            <div class="input-hint" style="margin-top: 15px; padding: 10px; background-color: rgba(92, 107, 192, 0.05); border-radius: var(--radius-md); border-left: 3px solid var(--primary);">
+                                <i class="fas fa-info-circle" style="color: var(--primary); margin-right: 5px;"></i>
+                                <span id="outputMultiplierText">Očekávaná délka výstupu je přibližně 50% délky vstupu.</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Actions -->
+                    <div class="card">
+                        <div class="card-title">
+                            <h3><i class="fas fa-bolt"></i> Akce</h3>
+                        </div>
+                        <div class="action-buttons">
+                            <button class="btn-success" id="calculateBtn" style="flex: 2; padding: 14px;">
+                                <i class="fas fa-calculator"></i>
+                                <span style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2;">
+                                    <span style="font-size: 15px;">Spočítat náklady</span>
+                                    <span style="font-size: 11px; opacity: 0.9; font-weight: 400;">Aktualizovat výpočet</span>
+                                </span>
+                            </button>
+                            <button class="btn-secondary" id="clearDataBtn" style="flex: 1; border-color: var(--error); color: var(--error);">
+                                <i class="fas fa-trash-alt"></i> Vymazat
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Output Section -->
+            <section class="output-section">
+                <div class="output-content">
+                    <!-- Detailed Statistics -->
+                    <div class="card">
+                        <div class="card-title">
+                            <h3><i class="fas fa-chart-bar"></i> Přehled setu</h3>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px;">
+                            <div class="stat-item">
+                                <div class="stat-value" id="totalPosts">35</div>
+                                <div class="stat-label">Počet postů</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="avgCharsPerPost">691</div>
+                                <div class="stat-label">Prům. znaků/post</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="avgTokensPerPost">173</div>
+                                <div class="stat-label">Prům. in tok./post</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="totalInputTokens">6 046</div>
+                                <div class="stat-label">Celkem in tok.</div>
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 18px; padding: 12px; background-color: rgba(102, 187, 106, 0.05); border-radius: var(--radius-md);">
+                            <p style="color: var(--text-secondary); font-size: 13px;">
+                                <i class="fas fa-info-circle" style="color: var(--secondary);"></i>
+                                Cena je vypočtena ze sumy všech vstupních a výstupních tokenů pro celý set postů.
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <!-- Models Comparison -->
+                    <div class="card">
+                        <div class="card-title">
+                            <h3><i class="fas fa-balance-scale"></i> Srovnání modelů a předpověď ceny</h3>
+                            <div class="currency-label" style="font-weight: 500; color: var(--text-secondary); font-size: 12px;">
+                                <span id="currencyLabel">ČESKÁ MĚNA (Kč)</span>
+                            </div>
+                        </div>
+
+                        <!-- Model Filters -->
+                        <div class="model-filters" style="display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px;">
+                            <button class="filter-btn active" data-filter="all">Všechny</button>
+                            <button class="filter-btn" data-filter="favorite"><i class="fas fa-star"></i> Oblíbené</button>
+                            <button class="filter-btn" data-filter="OpenAI">OpenAI</button>
+                            <button class="filter-btn" data-filter="Anthropic">Anthropic</button>
+                            <button class="filter-btn" data-filter="Google">Google</button>
+                            <button class="filter-btn" data-filter="DeepSeek">DeepSeek</button>
+                            <button class="filter-btn" data-filter="Meta">Meta</button>
+                            <button class="filter-btn" data-filter="Mistral">Mistral</button>
+                        </div>
+                        
+                        <div style="overflow-x: auto;">
+                            <table class="models-table">
+                                <thead>
+                                    <tr>
+                                        <th class="sortable-header" data-sort="name">MODEL <i class="fas fa-sort"></i></th>
+                                        <th class="sortable-header" data-sort="inputTokens">INPUT TOKENS <i class="fas fa-sort"></i></th>
+                                        <th class="sortable-header" data-sort="outputTokens">OUTPUT TOKENS <i class="fas fa-sort"></i></th>
+                                        <th class="sortable-header active-sort-asc" data-sort="totalCost">TOTAL <i class="fas fa-sort-up"></i></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="modelsTableBody">
+                                    <!-- Models will be populated here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Footer Note -->
+                    <div class="footer-note">
+                        <p>
+                            <i class="fas fa-lightbulb" style="color: var(--warning);"></i>
+                            <strong>Tip:</strong> Ceny jsou orientační a mohou se měnit dle aktuálních ceníků providerů. 
+                            Pro nejpřesnější výpočet použijte oficiální tokenizéry jednotlivých modelů.
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- Model Settings Modal -->
+    <div class="modal-overlay" id="modelSettingsModal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Nastavení modelů a cen</h2>
+                <button class="close-btn" id="closeModalBtn">&times;</button>
+            </div>
+            
+            <div style="margin-bottom: 22px;">
+                <p style="color: var(--text-secondary); margin-bottom: 14px; font-size: 13px;">
+                    Upravte ceny za 1000 tokenů pro jednotlivé modely. Změny se projeví okamžitě.
+                </p>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="input-group">
+                        <label class="input-label">Kurz CZK/USD</label>
+                        <input type="number" id="exchangeRate" step="0.01" value="23.5" min="1">
+                    </div>
+                    <div class="input-group">
+                        <label class="input-label">Kurz USD/EUR</label>
+                        <input type="number" id="exchangeRateEUR" step="0.01" value="0.95" min="0.1">
+                    </div>
+                </div>
+            </div>
+            
+            <div id="modelSettingsContainer" style="max-height: 400px; overflow-y: auto; padding-right: 8px;">
+                <!-- Model settings will be populated here -->
+            </div>
+            
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px;">
+                <button class="btn-primary" id="saveModelSettings" style="flex: 1; min-width: 160px;">Uložit změny</button>
+                <button class="btn-secondary" id="resetModelSettings">Obnovit výchozí</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Post Preview Modal -->
+    <div class="modal-overlay" id="postPreviewModal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Náhled postů</h2>
+                <button class="close-btn" id="closePostPreviewBtn">&times;</button>
+            </div>
+            
+            <div id="postPreviewContent" class="post-preview-content">
+                <!-- Post preview content will be added here -->
+            </div>
+            
+            <div style="margin-top: 20px;">
+                <button class="btn-secondary show-more-btn" id="showMorePostsBtn">
+                    <i class="fas fa-eye"></i> Zobrazit všechny posty
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- CSV Column Selection Modal -->
+    <div class="modal-overlay" id="csvColumnModal" style="display: none;">
+        <div class="modal" style="max-width: 700px;">
+            <div class="modal-header">
+                <h2 class="modal-title">Vyberte sloupec pro import</h2>
+                <button class="close-btn" id="closeColumnModalBtn">&times;</button>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <p style="color: var(--text-secondary); margin-bottom: 14px; font-size: 13px;">
+                    Vyberte sloupec, který obsahuje texty pro zpracování. Níže vidíte náhled prvních 5 řádků.
+                </p>
+            </div>
+            
+            <div id="csvPreview" style="max-height: 300px; overflow-x: auto; overflow-y: auto; margin-bottom: 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background-color: var(--surface-dark);">
+                <!-- CSV preview will be inserted here -->
+            </div>
+            
+            <div id="columnSelection" style="margin-bottom: 24px;">
+                <!-- Radio buttons for column selection -->
+            </div>
+
+            <div style="margin-bottom: 24px; padding: 16px; background-color: rgba(92, 107, 192, 0.05); border-radius: var(--radius-md); border: 1px solid rgba(92, 107, 192, 0.1);">
+                <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+                    <input type="checkbox" id="csvHasHeader" checked style="width: 18px; height: 18px;">
+                    <span style="font-weight: 600; color: var(--text-primary);">První řádek obsahuje záhlaví (přeskočit)</span>
+                </label>
+            </div>
+            
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end;">
+                <button class="btn-secondary" id="cancelColumnBtn">
+                    Zrušit
+                </button>
+                <button class="btn-primary" id="confirmColumnBtn" style="min-width: 200px;">
+                    <i class="fas fa-file-import"></i> Importovat data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data models with accurate pricing (per 1000 tokens)
+        const defaultModels = [
+            // DeepSeek Models
+            {
+                id: 'deepseek-v3',
+                name: 'DeepSeek V3',
+                provider: 'DeepSeek',
+                color: '#5C6BC0',
+                inputCost: 0.00014,
+                outputCost: 0.00028,
+                tokenRatio: 3.8,
+                optimal: true,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'deepseek-r1',
+                name: 'DeepSeek R1',
+                provider: 'DeepSeek',
+                color: '#5C6BC0',
+                inputCost: 0.00055,
+                outputCost: 0.00219,
+                tokenRatio: 3.8,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            
+            // OpenAI Models
+            {
+                id: 'gpt-4o',
+                name: 'GPT-4o',
+                provider: 'OpenAI',
+                color: '#10a37f',
+                inputCost: 0.0025,
+                outputCost: 0.01,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'gpt-4o-mini',
+                name: 'GPT-4o mini',
+                provider: 'OpenAI',
+                color: '#10a37f',
+                inputCost: 0.00015,
+                outputCost: 0.0006,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'gpt-4-turbo',
+                name: 'GPT-4 Turbo',
+                provider: 'OpenAI',
+                color: '#10a37f',
+                inputCost: 0.01,
+                outputCost: 0.03,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'gpt-3.5-turbo',
+                name: 'GPT-3.5 Turbo',
+                provider: 'OpenAI',
+                color: '#10a37f',
+                inputCost: 0.0005,
+                outputCost: 0.0015,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'o1-preview',
+                name: 'o1-preview',
+                provider: 'OpenAI',
+                color: '#10a37f',
+                inputCost: 0.015,
+                outputCost: 0.06,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'o1-mini',
+                name: 'o1-mini',
+                provider: 'OpenAI',
+                color: '#10a37f',
+                inputCost: 0.003,
+                outputCost: 0.012,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+
+            // Anthropic Models
+            {
+                id: 'claude-3-5-sonnet',
+                name: 'Claude 3.5 Sonnet',
+                provider: 'Anthropic',
+                color: '#FF7043',
+                inputCost: 0.003,
+                outputCost: 0.015,
+                tokenRatio: 3.2,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'claude-3-5-haiku',
+                name: 'Claude 3.5 Haiku',
+                provider: 'Anthropic',
+                color: '#FF7043',
+                inputCost: 0.0008,
+                outputCost: 0.004,
+                tokenRatio: 3.2,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'claude-3-opus',
+                name: 'Claude 3 Opus',
+                provider: 'Anthropic',
+                color: '#FF7043',
+                inputCost: 0.015,
+                outputCost: 0.075,
+                tokenRatio: 3.2,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'claude-3-sonnet',
+                name: 'Claude 3 Sonnet',
+                provider: 'Anthropic',
+                color: '#FF7043',
+                inputCost: 0.003,
+                outputCost: 0.015,
+                tokenRatio: 3.2,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'claude-3-haiku',
+                name: 'Claude 3 Haiku',
+                provider: 'Anthropic',
+                color: '#FF7043',
+                inputCost: 0.00025,
+                outputCost: 0.00125,
+                tokenRatio: 3.2,
+                optimal: false,
+                enabled: true
+            },
+
+            // Google Models
+            {
+                id: 'gemini-1.5-pro',
+                name: 'Gemini 1.5 Pro',
+                provider: 'Google',
+                color: '#4285F4',
+                inputCost: 0.00125,
+                outputCost: 0.005,
+                tokenRatio: 3.4,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'gemini-1.5-flash',
+                name: 'Gemini 1.5 Flash',
+                provider: 'Google',
+                color: '#4285F4',
+                inputCost: 0.000075,
+                outputCost: 0.0003,
+                tokenRatio: 3.4,
+                optimal: false,
+                enabled: true,
+                favorite: true
+            },
+            {
+                id: 'gemini-1.5-flash-8b',
+                name: 'Gemini 1.5 Flash-8B',
+                provider: 'Google',
+                color: '#4285F4',
+                inputCost: 0.0000375,
+                outputCost: 0.00015,
+                tokenRatio: 3.4,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'gemini-1.0-pro',
+                name: 'Gemini 1.0 Pro',
+                provider: 'Google',
+                color: '#4285F4',
+                inputCost: 0.0005,
+                outputCost: 0.0015,
+                tokenRatio: 3.4,
+                optimal: false,
+                enabled: true
+            },
+
+            // Meta Llama Models (via various providers, avg pricing)
+            {
+                id: 'llama-3-1-405b',
+                name: 'Llama 3.1 405B',
+                provider: 'Meta',
+                color: '#8E24AA',
+                inputCost: 0.002, // Adjusted to more competitive market rate
+                outputCost: 0.002,
+                tokenRatio: 3.6,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'llama-3-1-70b',
+                name: 'Llama 3.1 70B',
+                provider: 'Meta',
+                color: '#8E24AA',
+                inputCost: 0.0006,
+                outputCost: 0.0006,
+                tokenRatio: 3.6,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'llama-3-1-8b',
+                name: 'Llama 3.1 8B',
+                provider: 'Meta',
+                color: '#8E24AA',
+                inputCost: 0.00005,
+                outputCost: 0.00005,
+                tokenRatio: 3.6,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'llama-3-70b',
+                name: 'Llama 3 70B',
+                provider: 'Meta',
+                color: '#8E24AA',
+                inputCost: 0.0006,
+                outputCost: 0.0006,
+                tokenRatio: 3.6,
+                optimal: false,
+                enabled: true
+            },
+
+            // Mistral Models
+            {
+                id: 'mistral-large-2',
+                name: 'Mistral Large 2',
+                provider: 'Mistral',
+                color: '#FFD700',
+                inputCost: 0.002,
+                outputCost: 0.006,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'mistral-small',
+                name: 'Mistral Small',
+                provider: 'Mistral',
+                color: '#FFD700',
+                inputCost: 0.0002,
+                outputCost: 0.0006,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'codestral',
+                name: 'Codestral',
+                provider: 'Mistral',
+                color: '#FFD700',
+                inputCost: 0.0002,
+                outputCost: 0.0006,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'mistral-nemo',
+                name: 'Mistral Nemo',
+                provider: 'Mistral',
+                color: '#FFD700',
+                inputCost: 0.00015,
+                outputCost: 0.00015,
+                tokenRatio: 3.5,
+                optimal: false,
+                enabled: true
+            },
+
+            // Other Models
+            {
+                id: 'command-r-plus',
+                name: 'Command R+',
+                provider: 'Cohere',
+                color: '#3949AB',
+                inputCost: 0.003,
+                outputCost: 0.015,
+                tokenRatio: 3.3,
+                optimal: false,
+                enabled: true
+            },
+            {
+                id: 'command-r',
+                name: 'Command R',
+                provider: 'Cohere',
+                color: '#3949AB',
+                inputCost: 0.0005,
+                outputCost: 0.0015,
+                tokenRatio: 3.3,
+                optimal: false,
+                enabled: true
+            }
+        ];
+
+        // Application state
+        let appState = {
+            posts: [],
+            systemPrompt: '',
+            outputMultiplier: 0.5,
+            currency: 'czk',
+            exchangeRate: 23.5,
+            exchangeRateEUR: 0.95,
+            models: JSON.parse(JSON.stringify(defaultModels)),
+            results: null,
+            currentFile: null,
+            showAllPosts: false,
+            csvData: null,
+            csvFileName: null,
+            importHistory: [],
+            selectedDelimiter: 'auto',
+            sortColumn: 'totalCost',
+            sortDirection: 'asc',
+            activeFilter: 'all'
+        };
+
+        // DOM Elements
+        const systemPromptEl = document.getElementById('systemPrompt');
+        const textInputEl = document.getElementById('textInput');
+        const csvFileInputEl = document.getElementById('csvFileInput');
+        const fileInfoEl = document.getElementById('fileInfo');
+        const viewPostsBtn = document.getElementById('viewPostsBtn');
+        const outputSliderEl = document.getElementById('outputSlider');
+        const outputMultiplierTextEl = document.getElementById('outputMultiplierText');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const modelSettingsBtn = document.getElementById('modelSettingsBtn');
+        const clearDataBtn = document.getElementById('clearDataBtn');
+        const postVisualizerEl = document.getElementById('postVisualizer');
+        const postPreviewEl = document.getElementById('postPreview');
+        const postCountEl = document.getElementById('postCount');
+        const avgCharsEl = document.getElementById('avgChars');
+        const avgTokensEl = document.getElementById('avgTokens');
+        const currencyButtons = document.querySelectorAll('.currency-btn');
+        const currencyLabel = document.getElementById('currencyLabel');
+        const importHistoryContainer = document.getElementById('importHistoryContainer');
+        
+        // Results elements
+        const totalPostsEl = document.getElementById('totalPosts');
+        const avgCharsPerPostEl = document.getElementById('avgCharsPerPost');
+        const avgTokensPerPostEl = document.getElementById('avgTokensPerPost');
+        const totalInputTokensEl = document.getElementById('totalInputTokens');
+        const modelsTableBodyEl = document.getElementById('modelsTableBody');
+        
+        // Modals
+        const modelSettingsModal = document.getElementById('modelSettingsModal');
+        const postPreviewModal = document.getElementById('postPreviewModal');
+        const csvColumnModal = document.getElementById('csvColumnModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const closePostPreviewBtn = document.getElementById('closePostPreviewBtn');
+        const closeColumnModalBtn = document.getElementById('closeColumnModalBtn');
+        const saveModelSettingsBtn = document.getElementById('saveModelSettings');
+        const resetModelSettingsBtn = document.getElementById('resetModelSettings');
+        const modelSettingsContainer = document.getElementById('modelSettingsContainer');
+        const exchangeRateEl = document.getElementById('exchangeRate');
+        const exchangeRateEUREl = document.getElementById('exchangeRateEUR');
+        const postPreviewContent = document.getElementById('postPreviewContent');
+        const showMorePostsBtn = document.getElementById('showMorePostsBtn');
+        const confirmColumnBtn = document.getElementById('confirmColumnBtn');
+        const cancelColumnBtn = document.getElementById('cancelColumnBtn');
+        const csvPreviewEl = document.getElementById('csvPreview');
+        const columnSelectionEl = document.getElementById('columnSelection');
+
+        // Initialize the application
+        function initApp() {
+            // Load import history from localStorage
+            loadImportHistory();
+            
+            // Load sample data
+            loadSampleData();
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            // Calculate initial results
+            calculateResults();
+            
+            // Update model settings display
+            updateModelSettingsDisplay();
+        }
+        
+        // Set up all event listeners
+        function setupEventListeners() {
+            // Calculate button
+            calculateBtn.addEventListener('click', calculateResults);
+            
+            // Clear data button
+            clearDataBtn.addEventListener('click', clearData);
+            
+            // View posts button
+            viewPostsBtn.addEventListener('click', showPostPreview);
+            
+            // Currency toggle
+            currencyButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currencyButtons.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    appState.currency = btn.dataset.currency;
+                    calculateResults();
+                    updateCurrencyLabel();
+                });
+            });
+            
+            // Output slider
+            outputSliderEl.addEventListener('input', updateOutputMultiplier);
+            
+            // Slider labels click
+            document.querySelectorAll('.slider-label').forEach(label => {
+                label.addEventListener('click', function() {
+                    const value = parseFloat(this.dataset.value);
+                    outputSliderEl.value = value;
+                    updateOutputMultiplier();
+                });
+            });
+            
+            // Delimiter options
+            document.querySelectorAll('.delimiter-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.delimiter-option').forEach(o => o.classList.remove('active'));
+                    this.classList.add('active');
+                    this.querySelector('input').checked = true;
+                    appState.selectedDelimiter = this.dataset.delimiter;
+                    updatePostVisualization();
+                    calculateResults();
+                });
+            });
+            
+            // Text input changes
+            textInputEl.addEventListener('input', function() {
+                updatePostVisualization();
+                debounce(calculateResults, 300)(); // Reduced debounce for snappier feel
+            });
+            
+            systemPromptEl.addEventListener('input', debounce(calculateResults, 300));
+            
+            // CSV file input
+            csvFileInputEl.addEventListener('change', handleFileUpload);
+            
+            // Drag and drop for file upload
+            const fileUploadLabel = document.querySelector('.file-upload-label');
+            fileUploadLabel.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                fileUploadLabel.classList.add('dragover');
+            });
+            
+            fileUploadLabel.addEventListener('dragleave', () => {
+                fileUploadLabel.classList.remove('dragover');
+            });
+            
+            fileUploadLabel.addEventListener('drop', (e) => {
+                e.preventDefault();
+                fileUploadLabel.classList.remove('dragover');
+                
+                if (e.dataTransfer.files.length > 0) {
+                    csvFileInputEl.files = e.dataTransfer.files;
+                    handleFileUpload();
+                }
+            });
+            
+            // Model settings modal
+            modelSettingsBtn.addEventListener('click', () => {
+                modelSettingsModal.style.display = 'flex';
+                updateModelSettingsDisplay();
+            });
+            
+            closeModalBtn.addEventListener('click', () => {
+                modelSettingsModal.style.display = 'none';
+            });
+            
+            saveModelSettingsBtn.addEventListener('click', saveModelSettings);
+            resetModelSettingsBtn.addEventListener('click', resetModelSettings);
+            
+            exchangeRateEl.addEventListener('input', function() {
+                appState.exchangeRate = parseFloat(this.value);
+                calculateResults();
+            });
+
+            exchangeRateEUREl.addEventListener('input', function() {
+                appState.exchangeRateEUR = parseFloat(this.value);
+                calculateResults();
+            });
+            
+            // Post preview modal
+            closePostPreviewBtn.addEventListener('click', () => {
+                postPreviewModal.style.display = 'none';
+                appState.showAllPosts = false;
+            });
+            
+            showMorePostsBtn.addEventListener('click', () => {
+                appState.showAllPosts = !appState.showAllPosts;
+                showPostPreview();
+            });
+            
+            // CSV column selection modal
+            closeColumnModalBtn.addEventListener('click', () => {
+                csvColumnModal.style.display = 'none';
+                removeFile();
+            });
+            
+            cancelColumnBtn.addEventListener('click', () => {
+                csvColumnModal.style.display = 'none';
+                removeFile();
+            });
+            
+            confirmColumnBtn.addEventListener('click', () => {
+                const selectedColumn = document.querySelector('input[name="csvColumn"]:checked');
+                const hasHeader = document.getElementById('csvHasHeader').checked;
+                
+                if (selectedColumn && appState.csvData) {
+                    const columnIndex = parseInt(selectedColumn.value);
+                    let dataToImport = appState.csvData;
+                    
+                    // Skip header if selected
+                    if (hasHeader) {
+                        dataToImport = dataToImport.slice(1);
+                    }
+                    
+                    const posts = dataToImport.map(row => row[columnIndex] || '').filter(post => post.trim());
+                    importPostsFromCSV(posts, appState.csvFileName);
+                    csvColumnModal.style.display = 'none';
+                }
+            });
+
+            // Table sorting
+            document.querySelectorAll('.sortable-header').forEach(header => {
+                header.addEventListener('click', function() {
+                    const column = this.dataset.sort;
+                    
+                    // Toggle direction if clicking same column
+                    if (appState.sortColumn === column) {
+                        appState.sortDirection = appState.sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        appState.sortColumn = column;
+                        appState.sortDirection = 'asc'; // Default to asc for new column
+                    }
+                    
+                    // Update UI
+                    document.querySelectorAll('.sortable-header').forEach(h => {
+                        h.classList.remove('active-sort-asc', 'active-sort-desc');
+                        h.querySelector('i').className = 'fas fa-sort';
+                    });
+                    
+                    this.classList.add(appState.sortDirection === 'asc' ? 'active-sort-asc' : 'active-sort-desc');
+                    this.querySelector('i').className = appState.sortDirection === 'asc' ? 'fas fa-sort-up' : 'fas fa-sort-down';
+                    
+                    calculateResults();
+                });
+            });
+
+            // Filter buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    appState.activeFilter = this.dataset.filter;
+                    calculateResults();
+                });
+            });
+            
+            // Close modals on overlay click
+            [modelSettingsModal, postPreviewModal, csvColumnModal].forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.style.display = 'none';
+                        if (modal === postPreviewModal) {
+                            appState.showAllPosts = false;
+                        }
+                        if (modal === csvColumnModal) {
+                            removeFile();
+                        }
+                    }
+                });
+            });
+        }
+        
+        // Load sample data
+        function loadSampleData() {
+            const sampleTexts = [
+                "Jaké jsou hlavní výhody použití umělé inteligence v marketingu?",
+                "Vysvětlete rozdíl mezi strojovým učením a hlubokým učením",
+                "Jaké jsou etické aspekty nasazení AI v rozhodovacích procesech?",
+                "Popište princip fungování neuronových sítí s příkladem aplikace",
+                "Jaké jsou aktuální trendy ve vývoji jazykových modelů?",
+                "Co je to transfer learning a jak se využívá v praxi?",
+                "Jaké jsou bezpečnostní rizika spojená s používáním AI?",
+                "Vysvětlete koncept explainable AI a jeho důležitost",
+                "Jaké jsou hlavní výzvy při trénování velkých jazykových modelů?",
+                "Popište různé typy architektur neuronových sítí a jejich použití"
+            ];
+            
+            textInputEl.value = sampleTexts.join('\n');
+            systemPromptEl.value = "Jste užitečný asistent, který odpovídá na dotazy uživatelů v češtině. Odpověz výstižně a profesionálně.";
+            
+            updatePostVisualization();
+        }
+        
+        // Handle file upload
+        function handleFileUpload() {
+            const file = csvFileInputEl.files[0];
+            if (!file) return;
+            
+            appState.currentFile = file;
+            
+            // Display file info
+            showFileInfo(file);
+            
+            // Read and parse the file
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const content = e.target.result;
+                parseCSVWithColumnSelection(content, file.name);
+            };
+            
+            reader.readAsText(file);
+        }
+        
+        // Parse CSV with column selection
+        function parseCSVWithColumnSelection(content, fileName) {
+            try {
+                const lines = content.split('\n');
+                const parsedData = [];
+                
+                // Detect delimiter
+                let delimiter = detectDelimiter(lines[0] || '');
+                
+                // Parse all rows
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    const columns = parseLineWithDelimiter(line, delimiter);
+                    parsedData.push(columns);
+                }
+                
+                // If we have multiple columns, show modal for selection
+                if (parsedData.length > 0 && parsedData[0].length > 1) {
+                    showCSVColumnModal(parsedData, fileName);
+                } else {
+                    // Only one column - use it directly
+                    const posts = parsedData.map(row => row[0] || '').filter(post => post.trim());
+                    importPostsFromCSV(posts, fileName);
+                }
+            } catch (error) {
+                console.error('Chyba při parsování CSV:', error);
+                showNotification('Chyba při načítání souboru', 'error');
+            }
+        }
+        
+        // Show CSV column selection modal
+        function showCSVColumnModal(data, fileName) {
+            appState.csvData = data;
+            appState.csvFileName = fileName;
+            
+            const previewRows = Math.min(5, data.length);
+            let previewHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 12px;">';
+            
+            // Create table preview
+            for (let i = 0; i < previewRows; i++) {
+                previewHTML += '<tr>';
+                for (let j = 0; j < data[i].length; j++) {
+                    const isHeader = i === 0;
+                    previewHTML += `
+                        <td style="padding: 12px 16px; border-bottom: 1px solid var(--border); min-width: 120px;
+                                  ${isHeader ? 'background-color: rgba(92, 107, 192, 0.05); font-weight: 600; color: var(--primary);' : 'color: var(--text-primary);'}">
+                            ${escapeHtml(data[i][j] || '').substring(0, 50)}
+                            ${(data[i][j] || '').length > 50 ? '...' : ''}
+                        </td>
+                    `;
+                }
+                previewHTML += '</tr>';
+            }
+            previewHTML += '</table>';
+            
+            if (data.length > 5) {
+                previewHTML += `<div style="text-align: center; padding: 12px; color: var(--text-secondary); font-size: 12px; background: var(--surface-dark); border-radius: 0 0 var(--radius-md) var(--radius-md);">... a dalších ${data.length - 5} řádků</div>`;
+            }
+            
+            csvPreviewEl.innerHTML = previewHTML;
+            
+            // Create radio buttons for column selection
+            let columnHTML = '<p style="margin-bottom: 16px; font-weight: 600; color: var(--text-primary);">Vyberte sloupec pro import:</p>';
+            columnHTML += '<div style="display: flex; flex-direction: column; gap: 12px;">';
+            
+            for (let i = 0; i < data[0].length; i++) {
+                const headerText = data[0][i] || `Sloupec ${i + 1}`;
+                const sampleContent = data[1] && data[1][i] ? data[1][i] : (data[2] && data[2][i] ? data[2][i] : 'Žádná data');
+                
+                columnHTML += `
+                    <label class="column-selection-item" style="display: flex; align-items: flex-start; gap: 16px; cursor: pointer; padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border); transition: var(--transition-smooth); background: var(--surface);">
+                        <div style="padding-top: 2px;">
+                            <input type="radio" name="csvColumn" value="${i}" ${i === 0 ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: var(--primary);">
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">${escapeHtml(headerText)}</div>
+                            <div style="font-size: 13px; color: var(--text-secondary); background: var(--surface-dark); padding: 8px; border-radius: var(--radius-sm);">
+                                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); display: block; margin-bottom: 4px;">Ukázka obsahu:</span>
+                                "${escapeHtml(sampleContent.substring(0, 100))}${sampleContent.length > 100 ? '...' : ''}"
+                            </div>
+                        </div>
+                    </label>
+                `;
+            }
+            
+            columnHTML += '</div>';
+            columnSelectionEl.innerHTML = columnHTML;
+            csvColumnModal.style.display = 'flex';
+        }
+        
+        // Import posts from selected column
+        function importPostsFromCSV(posts, fileName) {
+            if (posts.length > 0) {
+                textInputEl.value = posts.join('\n');
+                updatePostVisualization();
+                calculateResults();
+                showNotification(`Načteno ${posts.length} postů ze souboru ${fileName}`, 'success');
+                
+                // Save import history
+                saveImportHistory(fileName, posts.length);
+            } else {
+                showNotification('Vybrán prázdný sloupec', 'error');
+            }
+        }
+        
+        // Show file information
+        function showFileInfo(file) {
+            const fileSize = formatFileSize(file.size);
+            
+            fileInfoEl.innerHTML = `
+                <div class="file-info">
+                    <i class="fas fa-file-csv"></i>
+                    <div class="file-details">
+                        <div class="file-name">${file.name}</div>
+                        <div class="file-size">${fileSize}</div>
+                    </div>
+                    <button class="file-remove" onclick="removeFile()">
+                        <i class="fas fa-times"></i> Odebrat
+                    </button>
+                </div>
+            `;
+            
+            fileInfoEl.style.display = 'block';
+        }
+        
+        // Load import history from localStorage
+        function loadImportHistory() {
+            const history = JSON.parse(localStorage.getItem('csvImportHistory') || '[]');
+            appState.importHistory = history;
+            updateImportHistoryDisplay();
+        }
+        
+        // Save import history to localStorage
+        function saveImportHistory(fileName, postCount) {
+            const history = JSON.parse(localStorage.getItem('csvImportHistory') || '[]');
+            history.unshift({
+                fileName,
+                postCount,
+                date: new Date().toLocaleString('cs-CZ'),
+                preview: appState.posts.slice(0, 3)
+            });
+            
+            // Keep only last 5 records
+            if (history.length > 5) history.pop();
+            
+            localStorage.setItem('csvImportHistory', JSON.stringify(history));
+            appState.importHistory = history;
+            updateImportHistoryDisplay();
+        }
+        
+        // Update import history display
+        function updateImportHistoryDisplay() {
+            if (appState.importHistory.length > 0) {
+                let historyHTML = '<div class="import-history">';
+                historyHTML += '<h4><i class="fas fa-history"></i> Historie importů</h4>';
+                historyHTML += '<ul>';
+                
+                appState.importHistory.slice(0, 3).forEach(item => {
+                    historyHTML += `
+                        <li>
+                            <strong>${item.fileName}</strong> (${item.postCount} postů)
+                            <br><small>${item.date}</small>
+                        </li>
+                    `;
+                });
+                
+                historyHTML += '</ul>';
+                historyHTML += '</div>';
+                
+                importHistoryContainer.innerHTML = historyHTML;
+                importHistoryContainer.style.display = 'block';
+            } else {
+                importHistoryContainer.style.display = 'none';
+            }
+        }
+        
+        // Remove file
+        function removeFile() {
+            appState.currentFile = null;
+            appState.csvData = null;
+            csvFileInputEl.value = '';
+            fileInfoEl.style.display = 'none';
+            textInputEl.value = '';
+            updatePostVisualization();
+            calculateResults();
+        }
+        
+        // Detect delimiter from line
+        function detectDelimiter(line) {
+            const delimiters = [',', ';', '\t', '|'];
+            let maxCount = 0;
+            let detectedDelimiter = '\n'; // default to new line
+            
+            delimiters.forEach(delim => {
+                const count = (line.split(delim).length - 1);
+                if (count > maxCount) {
+                    maxCount = count;
+                    detectedDelimiter = delim;
+                }
+            });
+            
+            return detectedDelimiter;
+        }
+        
+        // Parse line with delimiter, handling quotes
+        function parseLineWithDelimiter(line, delimiter) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            let quoteChar = '';
+            
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                const nextChar = line[i + 1];
+                
+                if ((char === '"' || char === "'") && !inQuotes) {
+                    inQuotes = true;
+                    quoteChar = char;
+                } else if (char === quoteChar && inQuotes) {
+                    if (nextChar === quoteChar) {
+                        // Escaped quote
+                        current += quoteChar;
+                        i++;
+                    } else {
+                        // End of quoted section
+                        inQuotes = false;
+                    }
+                } else if (char === delimiter && !inQuotes) {
+                    result.push(current);
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            
+            result.push(current);
+            return result.map(col => col.trim());
+        }
+        
+        // Parse text input into posts with delimiter handling
+        function parseTextInput(text) {
+            if (!text.trim()) return [];
+            
+            let delimiter;
+            
+            if (appState.selectedDelimiter === 'auto') {
+                // Auto-detect delimiter
+                const delimiters = [',', ';', '\t', '|'];
+                let bestDelimiter = '\n';
+                let maxSegments = 1;
+                
+                // Find delimiter that creates the most segments
+                delimiters.forEach(delim => {
+                    const segments = text.split(delim)
+                        .map(segment => segment.trim())
+                        .filter(segment => segment.length > 0);
+                    
+                    if (segments.length > maxSegments) {
+                        maxSegments = segments.length;
+                        bestDelimiter = delim;
+                    }
+                });
+                
+                // If no delimiter creates more than 1 segment, use new lines
+                if (maxSegments === 1) {
+                    bestDelimiter = '\n';
+                }
+                
+                delimiter = bestDelimiter;
+            } else {
+                // Use selected delimiter
+                delimiter = appState.selectedDelimiter === '\\n' ? '\n' : 
+                           appState.selectedDelimiter === '\\t' ? '\t' : 
+                           appState.selectedDelimiter;
+            }
+            
+            // Split by the delimiter
+            return text.split(delimiter)
+                .map(post => post.trim())
+                .filter(post => post.length > 0);
+        }
+        
+        // Show post preview modal
+        function showPostPreview() {
+            const posts = appState.posts;
+            
+            if (posts.length === 0) {
+                showNotification('Žádné posty k zobrazení', 'error');
+                return;
+            }
+            
+            postPreviewContent.innerHTML = '';
+            const showAll = appState.showAllPosts;
+            const displayCount = showAll ? posts.length : Math.min(10, posts.length);
+            
+            for (let i = 0; i < displayCount; i++) {
+                const post = posts[i];
+                const postItem = document.createElement('div');
+                postItem.className = 'post-item';
+                
+                // Calculate post stats
+                const fullText = appState.systemPrompt + ' ' + post;
+                const charCount = fullText.length;
+                const wordCount = countWords(fullText);
+                const tokenCount = Math.ceil(charCount / 3.5); // Approximate
+                
+                const isBlurred = !showAll && i >= 5;
+                
+                postItem.innerHTML = `
+                    <div class="post-header" style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+                        <div class="post-index" style="background: var(--primary); color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px;">#${i + 1}</div>
+                        <div class="post-meta">
+                            <span title="Počet znaků"><i class="fas fa-font"></i> ${charCount}</span>
+                            <span title="Počet slov"><i class="fas fa-align-left"></i> ${wordCount}</span>
+                            <span title="Odhad tokenů" style="color: var(--primary); font-weight: 600;"><i class="fas fa-coins"></i> ~${tokenCount}</span>
+                        </div>
+                    </div>
+                    <div class="post-content ${isBlurred ? 'blurred' : ''}" style="background: var(--surface-dark); padding: 16px; border-radius: var(--radius-md); position: relative;">
+                        <div style="position: absolute; top: -10px; left: 20px; width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 10px solid var(--surface-dark);"></div>
+                        <div style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; letter-spacing: 0.5px;">System Prompt:</div>
+                        <div style="color: var(--text-secondary); font-style: italic; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px dashed var(--border); font-size: 13px;">
+                            ${escapeHtml(appState.systemPrompt)}
+                        </div>
+                        <div style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; letter-spacing: 0.5px;">User Input:</div>
+                        <div style="line-height: 1.6; color: var(--text-primary);">
+                            ${escapeHtml(post)}
+                        </div>
+                    </div>
+                `;
+                
+                postPreviewContent.appendChild(postItem);
+            }
+            
+            // Update show more button text
+            showMorePostsBtn.innerHTML = showAll ? 
+                '<i class="fas fa-eye-slash"></i> Skrýt další posty' : 
+                '<i class="fas fa-eye"></i> Zobrazit všechny posty';
+            
+            postPreviewModal.style.display = 'flex';
+        }
+        
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Count words in text
+        function countWords(text) {
+            return text.trim().split(/\s+/).filter(word => word.length > 0).length;
+        }
+        
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            // Remove existing notification
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) existingNotification.remove();
+            
+            // Create new notification
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            
+            const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle';
+            
+            notification.innerHTML = `
+                <i class="fas fa-${icon}"></i>
+                <span>${message}</span>
+            `;
+            
+            // Add styles
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${type === 'success' ? 'var(--success)' : type === 'error' ? 'var(--error)' : 'var(--primary)'};
+                color: white;
+                padding: 12px 18px;
+                border-radius: var(--radius-md);
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                z-index: 1001;
+                animation: slideIn 0.3s ease;
+                font-size: 13px;
+                font-weight: 500;
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease forwards';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+        
+        // Clear all data
+        function clearData() {
+            textInputEl.value = '';
+            systemPromptEl.value = 'Jste užitečný asistent, který odpovídá na dotazy uživatelů v češtině. Odpověz výstižně a profesionálně.';
+            appState.currentFile = null;
+            appState.csvData = null;
+            csvFileInputEl.value = '';
+            fileInfoEl.style.display = 'none';
+            viewPostsBtn.style.display = 'none';
+            postVisualizerEl.style.display = 'none';
+            updatePostVisualization();
+            calculateResults();
+            showNotification('Data byla vymazána', 'info');
+        }
+        
+        // Update output multiplier from slider
+        function updateOutputMultiplier() {
+            const value = parseFloat(outputSliderEl.value);
+            appState.outputMultiplier = value;
+            
+            // Update labels
+            document.querySelectorAll('.slider-label').forEach(label => {
+                const labelValue = parseFloat(label.dataset.value);
+                const diff = Math.abs(labelValue - value);
+                
+                if (diff < 0.15) { // Increased tolerance
+                    label.classList.add('active');
+                } else {
+                    label.classList.remove('active');
+                }
+            });
+            
+            // Update text
+            let description = '';
+            if (value <= 0.35) {
+                description = 'Odpovídá zhruba formátu A5.';
+            } else if (value <= 0.75) {
+                description = 'Odpovídá zhruba formátu A4.';
+            } else if (value <= 1.25) {
+                description = 'Odpovídá zhruba 3 stranám A4.';
+            } else {
+                description = 'Ultra dlouhý výstup.';
+            }
+            
+            outputMultiplierTextEl.textContent = `Očekávaná délka výstupu je přibližně ${(value * 100).toFixed(0)}% délky vstupu. ${description}`;
+            
+            // Recalculate
+            calculateResults();
+        }
+        
+        // Update post visualization
+        function updatePostVisualization() {
+            const text = textInputEl.value.trim();
+            const posts = parseTextInput(text);
+            appState.posts = posts;
+            
+            // Update post count
+            postCountEl.textContent = posts.length;
+            
+            // Clear preview
+            postPreviewEl.innerHTML = '';
+            
+            // Add post chips (max 15)
+            const displayPosts = posts.slice(0, 15);
+            displayPosts.forEach((post, index) => {
+                const chip = document.createElement('div');
+                chip.className = 'post-chip';
+                chip.title = post.length > 50 ? post.substring(0, 50) + '...' : post;
+                chip.innerHTML = `<i class="fas fa-file-alt"></i> ${index + 1}`;
+                chip.addEventListener('click', () => {
+                    // Show post preview modal when clicking on chip
+                    showPostPreview();
+                });
+                postPreviewEl.appendChild(chip);
+            });
+            
+            // Show more indicator if there are more posts
+            if (posts.length > 15) {
+                const moreChip = document.createElement('div');
+                moreChip.className = 'post-chip';
+                moreChip.style.backgroundColor = 'rgba(120, 144, 156, 0.1)';
+                moreChip.style.color = 'var(--text-secondary)';
+                moreChip.innerHTML = `<i class="fas fa-ellipsis-h"></i> +${posts.length - 15}`;
+                moreChip.addEventListener('click', showPostPreview);
+                postPreviewEl.appendChild(moreChip);
+            }
+            
+            // Calculate and display average stats
+            if (posts.length > 0) {
+                const totalChars = posts.reduce((sum, post) => sum + post.length, 0);
+                const avgChars = Math.round(totalChars / posts.length);
+                avgCharsEl.textContent = avgChars;
+                
+                // Calculate average tokens (using average token ratio)
+                const avgTokenRatio = appState.models.reduce((sum, model) => sum + model.tokenRatio, 0) / appState.models.length;
+                const avgTokens = Math.round(avgChars / avgTokenRatio);
+                avgTokensEl.textContent = avgTokens;
+                
+                // Show view posts button and visualizer
+                viewPostsBtn.style.display = 'inline-flex';
+                postVisualizerEl.style.display = 'block';
+            } else {
+                avgCharsEl.textContent = '0';
+                avgTokensEl.textContent = '0';
+                viewPostsBtn.style.display = 'none';
+                postVisualizerEl.style.display = 'none';
+            }
+        }
+        
+        // Main calculation function
+        function calculateResults() {
+            // Get posts
+            const text = textInputEl.value.trim();
+            const posts = parseTextInput(text);
+            appState.posts = posts;
+            
+            // Get system prompt
+            appState.systemPrompt = systemPromptEl.value.trim();
+            
+            // Calculate statistics
+            const stats = calculateStatistics(posts, appState.systemPrompt, appState.outputMultiplier);
+            
+            // Filter enabled models
+            let filteredModels = appState.models.filter(m => m.enabled !== false);
+
+            // Apply category filter
+            if (appState.activeFilter !== 'all') {
+                if (appState.activeFilter === 'favorite') {
+                    filteredModels = filteredModels.filter(m => m.favorite);
+                } else {
+                    filteredModels = filteredModels.filter(m => m.provider === appState.activeFilter);
+                }
+            }
+            
+            // Calculate costs for each model
+            const results = filteredModels.map(model => {
+                // Calculate tokens for this model (different token ratios)
+                const inputTokens = calculateTokensForModel(posts, appState.systemPrompt, model.tokenRatio);
+                const outputTokens = Math.ceil(inputTokens * appState.outputMultiplier);
+                const totalTokens = inputTokens + outputTokens;
+                
+                // Calculate costs in USD
+                const inputCostUSD = (inputTokens / 1000) * model.inputCost;
+                const outputCostUSD = (outputTokens / 1000) * model.outputCost;
+                const totalCostUSD = inputCostUSD + outputCostUSD;
+                
+                // Convert currency
+                let inputCost, outputCost, totalCost;
+                
+                // Ensure exchange rates are valid numbers
+                const rateCZK = isNaN(appState.exchangeRate) ? 23.5 : appState.exchangeRate;
+                const rateEUR = isNaN(appState.exchangeRateEUR) ? 0.95 : appState.exchangeRateEUR;
+                
+                if (appState.currency === 'czk') {
+                    inputCost = inputCostUSD * rateCZK;
+                    outputCost = outputCostUSD * rateCZK;
+                    totalCost = totalCostUSD * rateCZK;
+                } else if (appState.currency === 'eur') {
+                    inputCost = inputCostUSD * rateEUR;
+                    outputCost = outputCostUSD * rateEUR;
+                    totalCost = totalCostUSD * rateEUR;
+                } else {
+                    inputCost = inputCostUSD;
+                    outputCost = outputCostUSD;
+                    totalCost = totalCostUSD;
+                }
+                
+                return {
+                    ...model,
+                    inputTokens: inputTokens,
+                    outputTokens: outputTokens,
+                    totalTokens: totalTokens,
+                    inputCost: inputCost,
+                    outputCost: outputCost,
+                    totalCost: totalCost,
+                    inputCostUSD: inputCostUSD,
+                    outputCostUSD: outputCostUSD,
+                    totalCostUSD: totalCostUSD
+                };
+            });
+            
+            // Find the absolute cheapest model (before sorting)
+            let minCost = Infinity;
+            let cheapestModelId = null;
+            
+            results.forEach(model => {
+                if (model.totalCost < minCost) {
+                    minCost = model.totalCost;
+                    cheapestModelId = model.id;
+                }
+            });
+            
+            // Mark optimal model (cheapest)
+            results.forEach(model => {
+                model.optimal = (model.id === cheapestModelId);
+            });
+
+            // Sort results
+            results.sort((a, b) => {
+                let valA = a[appState.sortColumn];
+                let valB = b[appState.sortColumn];
+                
+                // Handle string comparison for names
+                if (typeof valA === 'string') {
+                    valA = valA.toLowerCase();
+                    valB = valB.toLowerCase();
+                }
+                
+                if (valA < valB) return appState.sortDirection === 'asc' ? -1 : 1;
+                if (valA > valB) return appState.sortDirection === 'asc' ? 1 : -1;
+                return 0;
+            });
+            
+            // Update state
+            appState.results = results;
+            
+            // Update UI
+            updateResultsUI(stats, results);
+            
+            // Update optimal solution banner
+            if (results.length > 0) {
+                const optimal = results[0];
+                updateOptimalBanner(optimal, stats.totalTokens);
+            }
+        }
+        
+        // Calculate tokens for a specific model
+        function calculateTokensForModel(posts, systemPrompt, tokenRatio) {
+            if (posts.length === 0) return 0;
+            
+            let totalChars = 0;
+            
+            posts.forEach(post => {
+                const fullText = systemPrompt + ' ' + post;
+                totalChars += fullText.length;
+            });
+            
+            // More accurate token calculation for Czech
+            return Math.ceil(totalChars / tokenRatio);
+        }
+        
+        // Calculate statistics
+        function calculateStatistics(posts, systemPrompt, outputMultiplier) {
+            if (posts.length === 0) {
+                return {
+                    postCount: 0,
+                    avgCharsPerPost: 0,
+                    avgTokensPerPost: 0,
+                    totalInputTokens: 0,
+                    totalOutputTokens: 0,
+                    totalTokens: 0
+                };
+            }
+            
+            // Calculate character counts
+            let totalChars = 0;
+            
+            posts.forEach(post => {
+                const fullText = systemPrompt + ' ' + post;
+                totalChars += fullText.length;
+            });
+            
+            const avgCharsPerPost = Math.round(totalChars / posts.length);
+            
+            // Calculate tokens (using average token ratio)
+            const avgTokenRatio = appState.models.reduce((sum, model) => sum + model.tokenRatio, 0) / appState.models.length;
+            const totalInputTokens = Math.ceil(totalChars / avgTokenRatio);
+            const totalOutputTokens = Math.ceil(totalInputTokens * outputMultiplier);
+            const totalTokens = totalInputTokens + totalOutputTokens;
+            const avgTokensPerPost = Math.round(totalInputTokens / posts.length);
+            
+            return {
+                postCount: posts.length,
+                avgCharsPerPost: avgCharsPerPost,
+                avgTokensPerPost: avgTokensPerPost,
+                totalInputTokens: totalInputTokens,
+                totalOutputTokens: totalOutputTokens,
+                totalTokens: totalTokens
+            };
+        }
+        
+        // Update results UI
+        function updateResultsUI(stats, results) {
+            // Update statistics
+            totalPostsEl.textContent = stats.postCount;
+            avgCharsPerPostEl.textContent = stats.avgCharsPerPost;
+            avgTokensPerPostEl.textContent = stats.avgTokensPerPost;
+            totalInputTokensEl.textContent = formatNumber(stats.totalInputTokens);
+            
+            // Update models table
+            modelsTableBodyEl.innerHTML = '';
+            
+            results.forEach(model => {
+                const row = document.createElement('tr');
+                
+                // Add favorite styling
+                if (model.favorite) {
+                    row.style.backgroundColor = 'rgba(255, 183, 77, 0.03)';
+                }
+                
+                // Format costs based on currency
+                const inputCostFormatted = formatCurrency(model.inputCost, appState.currency);
+                const outputCostFormatted = formatCurrency(model.outputCost, appState.currency);
+                const totalCostFormatted = formatCurrency(model.totalCost, appState.currency);
+                
+                row.innerHTML = `
+                    <td>
+                        <div class="model-name">
+                            <span class="model-color" style="background-color: ${model.color}"></span>
+                            <div>
+                                <div style="font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                                    ${model.name}
+                                    ${model.favorite ? '<i class="fas fa-star" style="color: var(--warning); font-size: 10px;" title="Oblíbené"></i>' : ''}
+                                </div>
+                                <div class="model-provider">${model.provider}</div>
+                            </div>
+                            ${model.optimal ? '<span class="optimal-badge"><i class="fas fa-check"></i> Nejlevnější</span>' : ''}
+                            ${model.favorite ? '<span class="favorite-badge"><i class="fas fa-star"></i> Top</span>' : ''}
+                        </div>
+                    </td>
+                    <td class="price-cell">${inputCostFormatted}</td>
+                    <td class="price-cell">${outputCostFormatted}</td>
+                    <td class="price-cell" style="color: ${model.optimal ? 'var(--success)' : 'var(--text-primary)'}">
+                        ${totalCostFormatted} ${model.optimal ? '<span style="font-size: 11px; color: var(--success); font-weight: 700; margin-left: 4px;">*NEJLEVNĚJŠÍ*</span>' : ''}
+                    </td>
+                `;
+                
+                modelsTableBodyEl.appendChild(row);
+            });
+        }
+        
+        // Update optimal banner
+        function updateOptimalBanner(optimal, totalTokens) {
+            const optimalPrice = document.querySelector('.optimal-price');
+            const optimalModel = document.querySelector('.optimal-model');
+            const statValueElements = document.querySelectorAll('.optimal-stats .stat-value');
+            
+            optimalPrice.textContent = formatCurrency(optimal.totalCost, appState.currency);
+            optimalModel.textContent = `přes ${optimal.name}`;
+            
+            if (statValueElements.length >= 3) {
+                const posts = appState.posts;
+                statValueElements[0].textContent = formatNumber(totalTokens);
+                statValueElements[1].textContent = posts.length > 0 ? formatCurrency(optimal.totalCost / posts.length, appState.currency) : '0';
+                statValueElements[2].textContent = posts.length;
+            }
+        }
+        
+        // Update currency label
+        function updateCurrencyLabel() {
+            if (currencyLabel) {
+                if (appState.currency === 'czk') {
+                    currencyLabel.textContent = 'ČESKÁ MĚNA (Kč)';
+                } else if (appState.currency === 'eur') {
+                    currencyLabel.textContent = 'EVROPSKÁ MĚNA (€)';
+                } else {
+                    currencyLabel.textContent = 'AMERICAN CURRENCY (USD)';
+                }
+            }
+        }
+        
+        // Update model settings display
+        function updateModelSettingsDisplay() {
+            exchangeRateEl.value = appState.exchangeRate;
+            exchangeRateEUREl.value = appState.exchangeRateEUR;
+            
+            modelSettingsContainer.innerHTML = '';
+            
+            // Add drag and drop styles if not present
+            if (!document.getElementById('dnd-styles')) {
+                const style = document.createElement('style');
+                style.id = 'dnd-styles';
+                style.textContent = `
+                    .model-card-dragging {
+                        opacity: 0.5;
+                        border: 2px dashed var(--primary);
+                    }
+                    .model-card-drag-over {
+                        border-top: 2px solid var(--primary);
+                    }
+                    .drag-handle {
+                        cursor: grab;
+                        color: var(--text-secondary);
+                        padding: 4px;
+                    }
+                    .drag-handle:active {
+                        cursor: grabbing;
+                    }
+                    .toggle-switch {
+                        position: relative;
+                        display: inline-block;
+                        width: 40px;
+                        height: 20px;
+                    }
+                    .toggle-switch input {
+                        opacity: 0;
+                        width: 0;
+                        height: 0;
+                    }
+                    .toggle-slider {
+                        position: absolute;
+                        cursor: pointer;
+                        top: 0;
+                        left: 0;
+                        right: 0;
+                        bottom: 0;
+                        background-color: #ccc;
+                        transition: .4s;
+                        border-radius: 34px;
+                    }
+                    .toggle-slider:before {
+                        position: absolute;
+                        content: "";
+                        height: 16px;
+                        width: 16px;
+                        left: 2px;
+                        bottom: 2px;
+                        background-color: white;
+                        transition: .4s;
+                        border-radius: 50%;
+                    }
+                    input:checked + .toggle-slider {
+                        background-color: var(--primary);
+                    }
+                    input:checked + .toggle-slider:before {
+                        transform: translateX(20px);
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+            
+            appState.models.forEach((model, index) => {
+                const modelCard = document.createElement('div');
+                modelCard.className = 'card model-settings-card';
+                modelCard.style.marginBottom = '12px';
+                modelCard.draggable = true;
+                modelCard.dataset.index = index;
+                
+                // Drag and drop events
+                modelCard.addEventListener('dragstart', handleDragStart);
+                modelCard.addEventListener('dragover', handleDragOver);
+                modelCard.addEventListener('drop', handleDrop);
+                modelCard.addEventListener('dragenter', handleDragEnter);
+                modelCard.addEventListener('dragleave', handleDragLeave);
+                
+                modelCard.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                        <div class="drag-handle" title="Přesunout pořadí">
+                            <i class="fas fa-grip-vertical"></i>
+                        </div>
+                        <span class="model-color" style="background-color: ${model.color}; width: 16px; height: 16px; border-radius: 50%;"></span>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                                ${model.name}
+                                ${!model.enabled ? '<span style="font-size: 10px; background: #eee; padding: 2px 6px; border-radius: 4px; color: #666;">Vypnuto</span>' : ''}
+                            </div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">${model.provider}</div>
+                        </div>
+                        <div style="display: flex; gap: 12px;">
+                            <label class="toggle-switch" title="Oblíbený model" style="width: 30px; height: 16px;">
+                                <input type="checkbox" ${model.favorite ? 'checked' : ''}
+                                       data-model-id="${model.id}" data-type="favorite">
+                                <span class="toggle-slider" style="background-color: #ccc;"></span>
+                                <i class="fas fa-star" style="position: absolute; right: -20px; top: 0; font-size: 12px; color: ${model.favorite ? 'var(--warning)' : '#ccc'}; pointer-events: none;"></i>
+                            </label>
+                            
+                            <label class="toggle-switch" title="Zapnout/Vypnout model">
+                                <input type="checkbox" ${model.enabled !== false ? 'checked' : ''}
+                                       data-model-id="${model.id}" data-type="enabled">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div style="display: ${model.enabled !== false ? 'block' : 'none'};" class="model-settings-content">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div class="input-group">
+                                <label class="input-label" style="font-size: 12px;">Vstup (USD/1K)</label>
+                                <input type="number" step="0.00001" min="0" value="${model.inputCost}"
+                                       data-model-id="${model.id}" data-type="input" style="text-align: right; font-size: 13px; padding: 6px;">
+                            </div>
+                            <div class="input-group">
+                                <label class="input-label" style="font-size: 12px;">Výstup (USD/1K)</label>
+                                <input type="number" step="0.00001" min="0" value="${model.outputCost}"
+                                       data-model-id="${model.id}" data-type="output" style="text-align: right; font-size: 13px; padding: 6px;">
+                            </div>
+                        </div>
+                        
+                        <div class="input-group" style="margin-bottom: 0;">
+                            <label class="input-label" style="font-size: 12px;">Token ratio</label>
+                            <input type="number" step="0.1" min="1" max="10" value="${model.tokenRatio}"
+                                   data-model-id="${model.id}" data-type="ratio" style="text-align: right; font-size: 13px; padding: 6px;">
+                        </div>
+                    </div>
+                `;
+                
+                // Add event listener for enabled toggle
+                const toggleInput = modelCard.querySelector('input[data-type="enabled"]');
+                toggleInput.addEventListener('change', function() {
+                    const content = modelCard.querySelector('.model-settings-content');
+                    content.style.display = this.checked ? 'block' : 'none';
+                    
+                    // Update visual state immediately
+                    const nameEl = modelCard.querySelector('div[style*="font-weight: 600"]');
+                    if (this.checked) {
+                        nameEl.innerHTML = model.name;
+                    } else {
+                        nameEl.innerHTML = `${model.name} <span style="font-size: 10px; background: #eee; padding: 2px 6px; border-radius: 4px; color: #666;">Vypnuto</span>`;
+                    }
+                });
+
+                // Add event listener for favorite toggle
+                const favInput = modelCard.querySelector('input[data-type="favorite"]');
+                favInput.addEventListener('change', function() {
+                    const starIcon = this.parentElement.querySelector('.fa-star');
+                    starIcon.style.color = this.checked ? 'var(--warning)' : '#ccc';
+                });
+                
+                modelSettingsContainer.appendChild(modelCard);
+            });
+        }
+
+        // Drag and Drop handlers
+        let dragSrcEl = null;
+
+        function handleDragStart(e) {
+            dragSrcEl = this;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+            this.classList.add('model-card-dragging');
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDragEnter(e) {
+            this.classList.add('model-card-drag-over');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('model-card-drag-over');
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+            
+            if (dragSrcEl !== this) {
+                // Get indices
+                const srcIndex = parseInt(dragSrcEl.dataset.index);
+                const targetIndex = parseInt(this.dataset.index);
+                
+                // Reorder array
+                const item = appState.models.splice(srcIndex, 1)[0];
+                appState.models.splice(targetIndex, 0, item);
+                
+                // Re-render
+                updateModelSettingsDisplay();
+            }
+            
+            return false;
+        }
+        
+        // Save model settings
+        function saveModelSettings() {
+            const inputs = modelSettingsContainer.querySelectorAll('input[data-model-id]');
+            
+            inputs.forEach(input => {
+                const modelId = input.dataset.modelId;
+                const type = input.dataset.type;
+                
+                const model = appState.models.find(m => m.id === modelId);
+                if (model) {
+                    if (type === 'enabled') {
+                        model.enabled = input.checked;
+                    } else if (type === 'favorite') {
+                        model.favorite = input.checked;
+                    } else {
+                        const value = parseFloat(input.value);
+                        if (type === 'input') model.inputCost = value;
+                        else if (type === 'output') model.outputCost = value;
+                        else if (type === 'ratio') model.tokenRatio = value;
+                    }
+                }
+            });
+            
+            appState.exchangeRate = parseFloat(exchangeRateEl.value);
+            appState.exchangeRateEUR = parseFloat(exchangeRateEUREl.value);
+            
+            // Recalculate with new settings
+            calculateResults();
+            
+            // Close modal
+            modelSettingsModal.style.display = 'none';
+            
+            showNotification('Nastavení modelů bylo uloženo', 'success');
+        }
+        
+        // Reset model settings
+        function resetModelSettings() {
+            appState.models = JSON.parse(JSON.stringify(defaultModels));
+            appState.exchangeRate = 23.5;
+            appState.exchangeRateEUR = 0.95;
+            exchangeRateEl.value = appState.exchangeRate;
+            exchangeRateEUREl.value = appState.exchangeRateEUR;
+            updateModelSettingsDisplay();
+            calculateResults();
+            showNotification('Nastavení bylo obnoveno na výchozí hodnoty', 'info');
+        }
+        
+        // Format number with thousands separator
+        function formatNumber(num) {
+            return num.toLocaleString('cs-CZ');
+        }
+        
+        // Format currency
+        function formatCurrency(amount, currency) {
+            if (currency === 'czk') {
+                return `${amount.toFixed(4).replace('.', ',')} Kč`;
+            } else if (currency === 'eur') {
+                return `€${amount.toFixed(5)}`;
+            } else {
+                return `$${amount.toFixed(6)}`;
+            }
+        }
+        
+        // Debounce function for performance
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // Make functions available globally for HTML onclick
+        window.removeFile = removeFile;
+        
+        // Initialize the app when DOM is loaded
+        document.addEventListener('DOMContentLoaded', initApp);
+        
+        // Add CSS for slideOut animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
